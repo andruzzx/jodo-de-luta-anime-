@@ -30,17 +30,17 @@ body{color:#fff;background:#000;overflow:hidden;touch-action:none;font-family:Ar
 <script>
 (function(){
 'use strict';
-// v9: segundo cenario Feira Noturna + rounds melhor de 3. Motor Godot 4.7.2 (index.js + wasm reutilizados do repo
+// v10: fluidez das animacoes (frames intermediarios + squash/smear + faisca de impacto CC0). Motor Godot 4.7.2 (index.js + wasm reutilizados do repo
 // eclipse-rise-of-the-fallen, mesmo dono) com pck exportado pelo MESMO
 // Godot 4.7.2. A v2/v3 usavam pck exportado pelo Godot 4.3: o motor
 // 4.7.2 recusava o GDScript binario e congelava no canvas roxo.
 // Download sequencial e leve em memoria: uma parte por vez, copiada
 // para o buffer final pre-alocado e liberada em seguida.
 var WASM_BASE='https://andruzzx.github.io/eclipse-rise-of-the-fallen/';
-var WASM_SIZE=39514754, PCK_SIZE=7006524;
-var PCK_PARTS=['index.pck.b64.v9.part00','index.pck.b64.v9.part01','index.pck.b64.v9.part02','index.pck.b64.v9.part03'];
+var WASM_SIZE=39514754, PCK_SIZE=7913452;
+var PCK_PARTS=['index.pck.b64.v10.part00','index.pck.b64.v10.part01','index.pck.b64.v10.part02','index.pck.b64.v10.part03'];
 var PCK_OFFSETS=[0,2025000,4050000,6075000];
-var TOTAL=39514754+2700000+2700000+2700000+1242032;
+var TOTAL=39514754+2700000+2700000+2700000+2451272;
 var done=0, failed=false;
 var nativeFetch=window.fetch.bind(window);
 var wasmBuf=null, pckBuf=null;
