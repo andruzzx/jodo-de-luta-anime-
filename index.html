@@ -1,433 +1,143 @@
 <!DOCTYPE html>
-<html lang="en">
-	<head>
-		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>Luta na Laje (prototipo)</title>
-		<style>
-html, body, #canvas {
-	margin: 0;
-	padding: 0;
-	border: 0;
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<title>Luta na Laje (prototipo)</title>
+<style>
+html,body,#canvas{margin:0;padding:0;border:0}
+body{color:#fff;background:#000;overflow:hidden;touch-action:none;font-family:Arial,sans-serif}
+#canvas{display:block}
+#canvas:focus{outline:none}
+#loading{position:fixed;inset:0;background:#1e1428;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1rem;z-index:999;text-align:center;padding:1rem;box-sizing:border-box}
+#loading-title{font-size:1.5rem;font-weight:bold}
+#loading-bar-wrap{width:min(80vw,420px);height:20px;border:2px solid #ffffff66;border-radius:10px;overflow:hidden;background:#00000066}
+#loading-bar{height:100%;width:0%;background:linear-gradient(90deg,#14b8a6,#f59e0b);transition:width .2s}
+#loading-text{color:#eee;line-height:1.5;max-width:90vw}
+#loading-retry{display:none;font-size:1rem;padding:.8rem 1.6rem;border:0;border-radius:.5rem;background:#14b8a6;color:#fff}
+#status{display:none}
+</style>
+</head>
+<body>
+<canvas id="canvas">Seu navegador não suporta canvas.</canvas>
+<div id="loading">
+<div id="loading-title">🥊 Luta na Laje</div>
+<div id="loading-bar-wrap"><div id="loading-bar"></div></div>
+<div id="loading-text">Preparando…</div>
+<button id="loading-retry" onclick="location.href=location.pathname+'?v=4&amp;r='+Date.now()">Tentar de novo</button>
+</div>
+<div id="status"><progress id="status-progress"></progress><div id="status-notice"></div></div>
+<script>
+(function(){
+'use strict';
+// v4: motor Godot 4.7.2 (index.js + wasm reutilizados do repo
+// eclipse-rise-of-the-fallen, mesmo dono) com pck exportado pelo MESMO
+// Godot 4.7.2. A v2/v3 usavam pck exportado pelo Godot 4.3: o motor
+// 4.7.2 recusava o GDScript binario e congelava no canvas roxo.
+// Download sequencial e leve em memoria: uma parte por vez, copiada
+// para o buffer final pre-alocado e liberada em seguida.
+var WASM_BASE='https://andruzzx.github.io/eclipse-rise-of-the-fallen/';
+var WASM_SIZE=39514754, PCK_SIZE=5467140;
+var TOTAL=39514754+3700000+3589520;
+var done=0, failed=false;
+var nativeFetch=window.fetch.bind(window);
+var wasmBuf=null, pckBuf=null;
+function setText(h){var e=document.getElementById('loading-text');if(e)e.innerHTML=h;}
+function progress(label){
+  var pct=Math.min(99,Math.floor(done/TOTAL*100));
+  var bar=document.getElementById('loading-bar');
+  if(bar)bar.style.width=pct+'%';
+  if(!failed)setText('Carregando o jogo… '+pct+'%<br>'+label+'<br>Na primeira abertura demora no 4G. Não fecha a aba.');
+}
+function showError(msg){
+  if(failed)return; failed=true;
+  setText('Ops, o carregamento falhou.<br>'+msg+'<br>Confere a internet e toca em tentar de novo.');
+  var b=document.getElementById('loading-retry'); if(b)b.style.display='block';
+}
+window.addEventListener('error',function(e){showError(String(e.message||'erro desconhecido'));});
+window.addEventListener('unhandledrejection',function(e){showError(String((e.reason&&e.reason.message)||e.reason||'erro desconhecido'));});
+
+function fetchBuf(url,label){
+  progress(label);
+  var ctrl=('AbortController' in window)?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){ctrl.abort();},180000):null;
+  return nativeFetch(url,ctrl?{signal:ctrl.signal}:undefined).then(function(r){
+    if(timer)clearTimeout(timer);
+    if(!r.ok)throw new Error('HTTP '+r.status+' em '+url.split('/').pop());
+    return r.arrayBuffer();
+  }).then(function(buf){done+=buf.byteLength;progress(label);return buf;});
 }
 
-body {
-	color: white;
-	background-color: black;
-	overflow: hidden;
-	touch-action: none;
+function downloadAll(){
+  wasmBuf=new Uint8Array(WASM_SIZE);
+  pckBuf=new Uint8Array(PCK_SIZE);
+  var off=0;
+  return fetchBuf(WASM_BASE+'index.wasm.part00','Baixando o motor (1/4)…').then(function(b){
+    wasmBuf.set(new Uint8Array(b),off);off+=b.byteLength;b=null;
+    return fetchBuf(WASM_BASE+'index.wasm.part01','Baixando o motor (2/4)…');
+  }).then(function(b){
+    wasmBuf.set(new Uint8Array(b),off);off+=b.byteLength;b=null;
+    if(off!==WASM_SIZE)throw new Error('motor incompleto');
+    return fetchBuf('index.pck.b64.v4.part00','Baixando o jogo (3/4)…');
+  }).then(function(b){
+    decodeInto(b,0);b=null;
+    return fetchBuf('index.pck.b64.v4.part01','Baixando o jogo (4/4)…');
+  }).then(function(b){
+    // parte 00 tem 3.700.000 chars base64 = 2.775.000 bytes
+    decodeInto(b,2775000);b=null;
+  });
+  function decodeInto(buf,offset){
+    var text=new TextDecoder().decode(buf);
+    var bin=atob(text);text=null;
+    for(var i=0;i<bin.length;i++)pckBuf[offset+i]=bin.charCodeAt(i);
+    bin=null;
+  }
 }
 
-#canvas {
-	display: block;
+window.fetch=function(url,options){
+  var u=String(url);
+  if(u.indexOf('index.wasm')!==-1&&wasmBuf){
+    return Promise.resolve(new Response(wasmBuf,{headers:{'Content-Type':'application/wasm','Content-Length':String(WASM_SIZE)}}));
+  }
+  if(u.indexOf('index.pck')!==-1&&pckBuf){
+    return Promise.resolve(new Response(pckBuf,{headers:{'Content-Type':'application/octet-stream','Content-Length':String(PCK_SIZE)}}));
+  }
+  return nativeFetch(url,options);
+};
+
+function startEngine(){
+  setText('Iniciando o jogo…');
+  var bar=document.getElementById('loading-bar');if(bar)bar.style.width='100%';
+  var s=document.createElement('script');
+  s.src='index.js?v=4';
+  s.onerror=function(){showError('Não consegui baixar o motor do jogo.');};
+  s.onload=function(){
+    try{
+      var config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":PCK_SIZE,"index.wasm":WASM_SIZE},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+      var missing=Engine.getMissingFeatures({threads:false});
+      if(missing.length!==0){showError('Seu navegador não suporta: '+missing.join(', '));return;}
+      var engine=new Engine(config);
+      engine.startGame({onProgress:function(cur,total){
+        if(cur>0&&total>0)setText('Iniciando o jogo… '+Math.floor(cur/total*100)+'%');
+      }}).then(function(){
+        var l=document.getElementById('loading');if(l)l.remove();
+        wasmBuf=null;pckBuf=null;
+      },function(err){showError(err instanceof Error?err.message:String(err));});
+    }catch(err){showError(err instanceof Error?err.message:String(err));}
+  };
+  document.body.appendChild(s);
 }
 
-#canvas:focus {
-	outline: none;
-}
+setTimeout(function(){
+  if(!failed&&document.getElementById('loading')){
+    var b=document.getElementById('loading-retry');if(b)b.style.display='block';
+  }
+},120000);
 
-#status, #status-splash, #status-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
-}
-
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
-}
-
-#status {
-	background-color: #242424;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	visibility: hidden;
-}
-
-#status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
-}
-
-#status-splash.show-image--false {
-	display: none;
-}
-
-#status-splash.fullsize--true {
-	height: 100%;
-	width: 100%;
-	object-fit: contain;
-}
-
-#status-splash.use-filter--false {
-	image-rendering: pixelated;
-}
-
-#status-progress, #loading {
-	position: absolute;
-	top: 0; bottom: 0; left: 0; right: 0;
-	background-color: #1e1428;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	gap: 1rem;
-	z-index: 10;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	text-align: center;
-	padding: 1rem;
-}
-#loading-title { font-size: 1.4rem; font-weight: bold; }
-#loading-bar-wrap {
-	width: min(80vw, 420px);
-	height: 18px;
-	border: 2px solid #ffffff55;
-	border-radius: 9px;
-	overflow: hidden;
-	background: #00000055;
-}
-#loading-bar {
-	height: 100%;
-	width: 0%;
-	background: linear-gradient(90deg, #14b8a6, #f59e0b);
-	transition: width 0.2s;
-}
-#loading-text { color: #e0e0e0; line-height: 1.4; }
-#loading-retry {
-	display: none;
-	font-size: 1rem;
-	padding: 0.7rem 1.4rem;
-	border: 0;
-	border-radius: 0.5rem;
-	background: #14b8a6;
-	color: white;
-}
-
-#status-notice {
-	display: none;
-}
-
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
-}
-
-#loading {
-	position: absolute;
-	top: 0; bottom: 0; left: 0; right: 0;
-	background-color: #1e1428;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	gap: 1rem;
-	z-index: 10;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	text-align: center;
-	padding: 1rem;
-}
-#loading-title { font-size: 1.4rem; font-weight: bold; }
-#loading-bar-wrap {
-	width: min(80vw, 420px);
-	height: 18px;
-	border: 2px solid #ffffff55;
-	border-radius: 9px;
-	overflow: hidden;
-	background: #00000055;
-}
-#loading-bar {
-	height: 100%;
-	width: 0%;
-	background: linear-gradient(90deg, #14b8a6, #f59e0b);
-	transition: width 0.2s;
-}
-#loading-text { color: #e0e0e0; line-height: 1.4; }
-#loading-retry {
-	display: none;
-	font-size: 1rem;
-	padding: 0.7rem 1.4rem;
-	border: 0;
-	border-radius: 0.5rem;
-	background: #14b8a6;
-	color: white;
-}
-
-#status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
-	text-align: center;
-	z-index: 1;
-}
-		</style>
-		<link id="-gd-engine-icon" rel="icon" type="image/png" href="https://andruzzx.github.io/eclipse-rise-of-the-fallen/index.icon.png" />
-<link rel="apple-touch-icon" href="https://andruzzx.github.io/eclipse-rise-of-the-fallen/index.apple-touch-icon.png"/>
-
-	</head>
-	<body>
-		<canvas id="canvas">
-			Your browser does not support the canvas tag.
-		</canvas>
-
-		<noscript>
-			Your browser does not support JavaScript.
-		</noscript>
-
-		<div id="loading">
-			<div id="loading-title">🥊 Luta na Laje</div>
-			<div id="loading-bar-wrap"><div id="loading-bar"></div></div>
-			<div id="loading-text">Carregando o jogo… 0%<br>Na primeira abertura demora um pouco no 4G.<br>Se puder, usa Wi-Fi e não fecha a aba.</div>
-			<button id="loading-retry" onclick="location.reload()">Tentar de novo</button>
-		</div>
-
-		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="https://andruzzx.github.io/eclipse-rise-of-the-fallen/index.png" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-notice"></div>
-		</div>
-
-		<script>
-// Luta na Laje (prototipo): o motor Godot (index.wasm) e identico ao ja
-// publicado no repo eclipse-rise-of-the-fallen do mesmo dono; reutilizamos
-// as duas partes de la (CORS liberado no GitHub Pages). O index.pck vai em
-// base64 em duas partes de texto com nome versionado (v3) para nunca
-// misturar cache de versao antiga com arquivo novo. Tudo e pre-baixado em
-// paralelo com progresso visivel; sem isso a tela ficava roxa e vazia por
-// minutos no 4G, sem nenhum sinal de vida.
-(function () {
-	const nativeFetch = window.fetch.bind(window);
-	const WASM_BASE = 'https://andruzzx.github.io/eclipse-rise-of-the-fallen/';
-	const PARTS = [
-		{ url: WASM_BASE + 'index.wasm.part00', size: 20971520 },
-		{ url: WASM_BASE + 'index.wasm.part01', size: 18543234 },
-		{ url: 'index.pck.b64.v3.part00', size: 3700000 },
-		{ url: 'index.pck.b64.v3.part01', size: 3653112 },
-	];
-	const TOTAL = PARTS.reduce(function (a, p) { return a + p.size; }, 0);
-	let downloaded = 0;
-	let failed = false;
-
-	function setText(html) {
-		const el = document.getElementById('loading-text');
-		if (el) el.innerHTML = html;
-	}
-	function showError(msg) {
-		if (failed) return;
-		failed = true;
-		setText('Ops, o carregamento falhou.<br>' + msg + '<br>Confere a internet e tenta de novo.');
-		const btn = document.getElementById('loading-retry');
-		if (btn) btn.style.display = 'block';
-	}
-	window.__lutaShowError = showError;
-	window.__lutaSetText = setText;
-
-	function updateProgress() {
-		const pct = Math.min(99, Math.floor(downloaded / TOTAL * 100));
-		const bar = document.getElementById('loading-bar');
-		if (bar) bar.style.width = pct + '%';
-		if (!failed) {
-			setText('Carregando o jogo… ' + pct + '%<br>Na primeira abertura demora um pouco no 4G.<br>Se puder, usa Wi-Fi e não fecha a aba.');
-		}
-	}
-
-	function fetchPart(part) {
-		return nativeFetch(part.url).then(function (resp) {
-			if (!resp.ok) throw new Error('HTTP ' + resp.status + ' em ' + part.url.split('/').pop());
-			if (!resp.body || !resp.body.getReader) {
-				return resp.arrayBuffer().then(function (buf) {
-					downloaded += buf.byteLength;
-					updateProgress();
-					return buf;
-				});
-			}
-			const reader = resp.body.getReader();
-			const chunks = [];
-			let received = 0;
-			function pump() {
-				return reader.read().then(function (res) {
-					if (res.done) {
-						const out = new Uint8Array(received);
-						let off = 0;
-						chunks.forEach(function (c) { out.set(c, off); off += c.byteLength; });
-						return out.buffer;
-					}
-					chunks.push(res.value);
-					received += res.value.byteLength;
-					downloaded += res.value.byteLength;
-					updateProgress();
-					return pump();
-				});
-			}
-			return pump();
-		}).catch(function (err) {
-			showError(String(err && err.message ? err.message : err));
-			throw err;
-		});
-	}
-
-	// Pre-download de tudo em paralelo, ja na abertura da pagina.
-	const partPromises = PARTS.map(fetchPart);
-	partPromises.forEach(function (pr) { pr.catch(function () {}); });
-
-	function merged(buffers, type) {
-		const total = buffers.reduce(function (a, b) { return a + b.byteLength; }, 0);
-		const out = new Uint8Array(total);
-		let off = 0;
-		buffers.forEach(function (b) { out.set(new Uint8Array(b), off); off += b.byteLength; });
-		return new Response(out, { headers: { 'Content-Type': type, 'Content-Length': String(total) } });
-	}
-
-	window.fetch = function (url, options) {
-		const u = String(url);
-		if (u.endsWith('index.wasm') || u.indexOf('index.wasm?') !== -1) {
-			return Promise.all([partPromises[0], partPromises[1]])
-				.then(function (bs) { return merged(bs, 'application/wasm'); });
-		}
-		if (u.endsWith('index.pck') || u.indexOf('index.pck?') !== -1) {
-			return Promise.all([partPromises[2], partPromises[3]])
-				.then(function (bs) {
-					const dec = new TextDecoder();
-					const text = dec.decode(bs[0]) + dec.decode(bs[1]);
-					const bin = atob(text);
-					const bytes = new Uint8Array(bin.length);
-					for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-					return new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(bytes.length) } });
-				});
-		}
-		return nativeFetch(url, options);
-	};
+downloadAll().then(startEngine).catch(function(err){
+  showError(err instanceof Error?err.message:String(err));
+});
 })();
 </script>
-		<script src="index.js?v=3"></script>
-		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5514832,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-const GODOT_THREADS_ENABLED = false;
-const engine = new Engine(GODOT_CONFIG);
-
-(function () {
-	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
-	const statusNotice = document.getElementById('status-notice');
-
-	let initializing = true;
-	let statusMode = '';
-
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
-		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
-	}
-
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
-		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
-		});
-	}
-
-	function displayFailureNotice(err) {
-		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occurred.');
-		}
-		setStatusMode('notice');
-		initializing = false;
-	}
-
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
-
-	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
-			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
-				window.location.reload();
-			}).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
-		}
-	} else {
-		setStatusMode('progress');
-		setTimeout(function () {
-			if (initializing && window.__lutaSetText) {
-				window.__lutaSetText('Ainda carregando… a conexão parece lenta.<br>Não fecha a aba; se passar de 3 minutos, toca em tentar de novo.');
-				const btn = document.getElementById('loading-retry');
-				if (btn) btn.style.display = 'block';
-			}
-		}, 90000);
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
-			const loading = document.getElementById('loading');
-			if (loading) loading.remove();
-		}, function (err) {
-			displayFailureNotice(err);
-			if (window.__lutaShowError) {
-				window.__lutaShowError(err instanceof Error ? err.message : String(err));
-			}
-		});
-	}
-}());
-		</script>
-	</body>
+</body>
 </html>
-
