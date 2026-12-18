@@ -24,24 +24,24 @@ body{color:#fff;background:#000;overflow:hidden;touch-action:none;font-family:Ar
 <div id="loading-title">🥊 Luta na Laje</div>
 <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
 <div id="loading-text">Preparando…</div>
-<button id="loading-retry" onclick="location.href=location.pathname+'?v=11&amp;r='+Date.now()">Tentar de novo</button>
+<button id="loading-retry" onclick="location.href=location.pathname+'?v=12&amp;r='+Date.now()">Tentar de novo</button>
 </div>
 <div id="status"><progress id="status-progress"></progress><div id="status-notice"></div></div>
 <script>
 (function(){
 'use strict';
-// v11: COMBAT CORE Fase 02 (rede de seguranca: autotest extraido/ampliado,
-// sem mudanca de gameplay). Motor Godot 4.7.2 (index.js + wasm reutilizados do repo
+// v12: COMBAT CORE Fase 03 (tick fixo 60 Hz, movimento unico, fundacao
+// de input; numeros de combate inalterados). Motor Godot 4.7.2 (index.js + wasm reutilizados do repo
 // eclipse-rise-of-the-fallen, mesmo dono) com pck exportado pelo MESMO
 // Godot 4.7.2. A v2/v3 usavam pck exportado pelo Godot 4.3: o motor
 // 4.7.2 recusava o GDScript binario e congelava no canvas roxo.
 // Download sequencial e leve em memoria: uma parte por vez, copiada
 // para o buffer final pre-alocado e liberada em seguida.
 var WASM_BASE='https://andruzzx.github.io/eclipse-rise-of-the-fallen/';
-var WASM_SIZE=39514754, PCK_SIZE=7924284;
-var PCK_PARTS=['index.pck.b64.v11.part00','index.pck.b64.v11.part01','index.pck.b64.v11.part02','index.pck.b64.v11.part03'];
+var WASM_SIZE=39514754, PCK_SIZE=7937468;
+var PCK_PARTS=['index.pck.b64.v12.part00','index.pck.b64.v12.part01','index.pck.b64.v12.part02','index.pck.b64.v12.part03'];
 var PCK_OFFSETS=[0,2025000,4050000,6075000];
-var TOTAL=50080466;
+var TOTAL=50098046;
 var done=0, failed=false;
 var nativeFetch=window.fetch.bind(window);
 var wasmBuf=null, pckBuf=null;
@@ -113,7 +113,7 @@ function startEngine(){
   setText('Iniciando o jogo…');
   var bar=document.getElementById('loading-bar');if(bar)bar.style.width='100%';
   var s=document.createElement('script');
-  s.src='index.js?v=11';
+  s.src='index.js?v=12';
   s.onerror=function(){showError('Não consegui baixar o motor do jogo.');};
   s.onload=function(){
     try{
