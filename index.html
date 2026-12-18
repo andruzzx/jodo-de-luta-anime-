@@ -30,15 +30,17 @@ body{color:#fff;background:#000;overflow:hidden;touch-action:none;font-family:Ar
 <script>
 (function(){
 'use strict';
-// v8: terceiro lutador Jonas (capoeirista de alcance longo), selecao com tres. Motor Godot 4.7.2 (index.js + wasm reutilizados do repo
+// v9: segundo cenario Feira Noturna + rounds melhor de 3. Motor Godot 4.7.2 (index.js + wasm reutilizados do repo
 // eclipse-rise-of-the-fallen, mesmo dono) com pck exportado pelo MESMO
 // Godot 4.7.2. A v2/v3 usavam pck exportado pelo Godot 4.3: o motor
 // 4.7.2 recusava o GDScript binario e congelava no canvas roxo.
 // Download sequencial e leve em memoria: uma parte por vez, copiada
 // para o buffer final pre-alocado e liberada em seguida.
 var WASM_BASE='https://andruzzx.github.io/eclipse-rise-of-the-fallen/';
-var WASM_SIZE=39514754, PCK_SIZE=6792028;
-var TOTAL=39514754+3700000+5356040;
+var WASM_SIZE=39514754, PCK_SIZE=7006524;
+var PCK_PARTS=['index.pck.b64.v9.part00','index.pck.b64.v9.part01','index.pck.b64.v9.part02','index.pck.b64.v9.part03'];
+var PCK_OFFSETS=[0,2025000,4050000,6075000];
+var TOTAL=39514754+2700000+2700000+2700000+1242032;
 var done=0, failed=false;
 var nativeFetch=window.fetch.bind(window);
 var wasmBuf=null, pckBuf=null;
@@ -71,25 +73,22 @@ function fetchBuf(url,label){
 function downloadAll(){
   wasmBuf=new Uint8Array(WASM_SIZE);
   pckBuf=new Uint8Array(PCK_SIZE);
-  var off=0;
-  return fetchBuf(WASM_BASE+'index.wasm.part00','Baixando o motor (1/5)…').then(function(b){
+  var off=0, steps=2+PCK_PARTS.length;
+  var chain=fetchBuf(WASM_BASE+'index.wasm.part00','Baixando o motor (1/'+steps+')…').then(function(b){
     wasmBuf.set(new Uint8Array(b),off);off+=b.byteLength;b=null;
-    return fetchBuf(WASM_BASE+'index.wasm.part01','Baixando o motor (2/5)…');
+    return fetchBuf(WASM_BASE+'index.wasm.part01','Baixando o motor (2/'+steps+')…');
   }).then(function(b){
     wasmBuf.set(new Uint8Array(b),off);off+=b.byteLength;b=null;
     if(off!==WASM_SIZE)throw new Error('motor incompleto');
-    return fetchBuf('index.pck.b64.v8.part00','Baixando o jogo (3/5)…');
-  }).then(function(b){
-    decodeInto(b,0);b=null;
-    return fetchBuf('index.pck.b64.v8.part01','Baixando o jogo (4/5)…');
-  }).then(function(b){
-    // parte 00 tem 3.700.000 chars base64 = 2.775.000 bytes
-    decodeInto(b,2775000);b=null;
-    return fetchBuf('index.pck.b64.v8.part02','Baixando o jogo (5/5)…');
-  }).then(function(b){
-    // parte 01 tem 2.678.020 chars base64 = 2.008.515 bytes
-    decodeInto(b,4783515);b=null;
   });
+  PCK_PARTS.forEach(function(part,i){
+    chain=chain.then(function(){
+      return fetchBuf(part,'Baixando o jogo ('+(i+3)+'/'+steps+')…');
+    }).then(function(b){
+      decodeInto(b,PCK_OFFSETS[i]);b=null;
+    });
+  });
+  return chain;
   function decodeInto(buf,offset){
     var text=new TextDecoder().decode(buf);
     var bin=atob(text);text=null;
@@ -113,7 +112,7 @@ function startEngine(){
   setText('Iniciando o jogo…');
   var bar=document.getElementById('loading-bar');if(bar)bar.style.width='100%';
   var s=document.createElement('script');
-  s.src='index.js?v=8';
+  s.src='index.js?v=9';
   s.onerror=function(){showError('Não consegui baixar o motor do jogo.');};
   s.onload=function(){
     try{
