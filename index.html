@@ -24,21 +24,21 @@ body{color:#fff;background:#000;overflow:hidden;touch-action:none;font-family:Ar
 <div id="loading-title">🥊 Luta na Laje</div>
 <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
 <div id="loading-text">Preparando…</div>
-<button id="loading-retry" onclick="location.href=location.pathname+'?v=5&amp;r='+Date.now()">Tentar de novo</button>
+<button id="loading-retry" onclick="location.href=location.pathname+'?v=7&amp;r='+Date.now()">Tentar de novo</button>
 </div>
 <div id="status"><progress id="status-progress"></progress><div id="status-notice"></div></div>
 <script>
 (function(){
 'use strict';
-// v6: sons de golpe e musica (fontes externas CC0). Motor Godot 4.7.2 (index.js + wasm reutilizados do repo
+// v7: tela de selecao Akira Faisca vs Dante Brutal (sons externos CC0 da v6). Motor Godot 4.7.2 (index.js + wasm reutilizados do repo
 // eclipse-rise-of-the-fallen, mesmo dono) com pck exportado pelo MESMO
 // Godot 4.7.2. A v2/v3 usavam pck exportado pelo Godot 4.3: o motor
 // 4.7.2 recusava o GDScript binario e congelava no canvas roxo.
 // Download sequencial e leve em memoria: uma parte por vez, copiada
 // para o buffer final pre-alocado e liberada em seguida.
 var WASM_BASE='https://andruzzx.github.io/eclipse-rise-of-the-fallen/';
-var WASM_SIZE=39514754, PCK_SIZE=5996660;
-var TOTAL=39514754+3700000+4295548;
+var WASM_SIZE=39514754, PCK_SIZE=6007844;
+var TOTAL=39514754+3700000+4310460;
 var done=0, failed=false;
 var nativeFetch=window.fetch.bind(window);
 var wasmBuf=null, pckBuf=null;
@@ -78,10 +78,10 @@ function downloadAll(){
   }).then(function(b){
     wasmBuf.set(new Uint8Array(b),off);off+=b.byteLength;b=null;
     if(off!==WASM_SIZE)throw new Error('motor incompleto');
-    return fetchBuf('index.pck.b64.v6.part00','Baixando o jogo (3/4)…');
+    return fetchBuf('index.pck.b64.v7.part00','Baixando o jogo (3/4)…');
   }).then(function(b){
     decodeInto(b,0);b=null;
-    return fetchBuf('index.pck.b64.v6.part01','Baixando o jogo (4/4)…');
+    return fetchBuf('index.pck.b64.v7.part01','Baixando o jogo (4/4)…');
   }).then(function(b){
     // parte 00 tem 3.700.000 chars base64 = 2.775.000 bytes
     decodeInto(b,2775000);b=null;
@@ -109,7 +109,7 @@ function startEngine(){
   setText('Iniciando o jogo…');
   var bar=document.getElementById('loading-bar');if(bar)bar.style.width='100%';
   var s=document.createElement('script');
-  s.src='index.js?v=5';
+  s.src='index.js?v=7';
   s.onerror=function(){showError('Não consegui baixar o motor do jogo.');};
   s.onload=function(){
     try{
