@@ -66,7 +66,47 @@ body {
 	image-rendering: pixelated;
 }
 
-#status-progress, #status-notice {
+#status-progress, #loading {
+	position: absolute;
+	top: 0; bottom: 0; left: 0; right: 0;
+	background-color: #1e1428;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 1rem;
+	z-index: 10;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	text-align: center;
+	padding: 1rem;
+}
+#loading-title { font-size: 1.4rem; font-weight: bold; }
+#loading-bar-wrap {
+	width: min(80vw, 420px);
+	height: 18px;
+	border: 2px solid #ffffff55;
+	border-radius: 9px;
+	overflow: hidden;
+	background: #00000055;
+}
+#loading-bar {
+	height: 100%;
+	width: 0%;
+	background: linear-gradient(90deg, #14b8a6, #f59e0b);
+	transition: width 0.2s;
+}
+#loading-text { color: #e0e0e0; line-height: 1.4; }
+#loading-retry {
+	display: none;
+	font-size: 1rem;
+	padding: 0.7rem 1.4rem;
+	border: 0;
+	border-radius: 0.5rem;
+	background: #14b8a6;
+	color: white;
+}
+
+#status-notice {
 	display: none;
 }
 
@@ -74,6 +114,46 @@ body {
 	bottom: 10%;
 	width: 50%;
 	margin: 0 auto;
+}
+
+#loading {
+	position: absolute;
+	top: 0; bottom: 0; left: 0; right: 0;
+	background-color: #1e1428;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 1rem;
+	z-index: 10;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	text-align: center;
+	padding: 1rem;
+}
+#loading-title { font-size: 1.4rem; font-weight: bold; }
+#loading-bar-wrap {
+	width: min(80vw, 420px);
+	height: 18px;
+	border: 2px solid #ffffff55;
+	border-radius: 9px;
+	overflow: hidden;
+	background: #00000055;
+}
+#loading-bar {
+	height: 100%;
+	width: 0%;
+	background: linear-gradient(90deg, #14b8a6, #f59e0b);
+	transition: width 0.2s;
+}
+#loading-text { color: #e0e0e0; line-height: 1.4; }
+#loading-retry {
+	display: none;
+	font-size: 1rem;
+	padding: 0.7rem 1.4rem;
+	border: 0;
+	border-radius: 0.5rem;
+	background: #14b8a6;
+	color: white;
 }
 
 #status-notice {
@@ -103,6 +183,13 @@ body {
 			Your browser does not support JavaScript.
 		</noscript>
 
+		<div id="loading">
+			<div id="loading-title">🥊 Luta na Laje</div>
+			<div id="loading-bar-wrap"><div id="loading-bar"></div></div>
+			<div id="loading-text">Carregando o jogo… 0%<br>Na primeira abertura demora um pouco no 4G.<br>Se puder, usa Wi-Fi e não fecha a aba.</div>
+			<button id="loading-retry" onclick="location.reload()">Tentar de novo</button>
+		</div>
+
 		<div id="status">
 			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="https://andruzzx.github.io/eclipse-rise-of-the-fallen/index.png" alt="">
 			<progress id="status-progress"></progress>
@@ -110,13 +197,88 @@ body {
 		</div>
 
 		<script>
-// Luta na Laje (prototipo): o motor Godot (index.wasm, 39 MB) e identico ao
-// ja publicado no repo eclipse-rise-of-the-fallen do mesmo dono; reutilizamos
+// Luta na Laje (prototipo): o motor Godot (index.wasm) e identico ao ja
+// publicado no repo eclipse-rise-of-the-fallen do mesmo dono; reutilizamos
 // as duas partes de la (CORS liberado no GitHub Pages). O index.pck vai em
-// base64 em duas partes de texto e e remontado aqui antes do motor carregar.
+// base64 em duas partes de texto com nome versionado (v3) para nunca
+// misturar cache de versao antiga com arquivo novo. Tudo e pre-baixado em
+// paralelo com progresso visivel; sem isso a tela ficava roxa e vazia por
+// minutos no 4G, sem nenhum sinal de vida.
 (function () {
 	const nativeFetch = window.fetch.bind(window);
 	const WASM_BASE = 'https://andruzzx.github.io/eclipse-rise-of-the-fallen/';
+	const PARTS = [
+		{ url: WASM_BASE + 'index.wasm.part00', size: 20971520 },
+		{ url: WASM_BASE + 'index.wasm.part01', size: 18543234 },
+		{ url: 'index.pck.b64.v3.part00', size: 3700000 },
+		{ url: 'index.pck.b64.v3.part01', size: 3653112 },
+	];
+	const TOTAL = PARTS.reduce(function (a, p) { return a + p.size; }, 0);
+	let downloaded = 0;
+	let failed = false;
+
+	function setText(html) {
+		const el = document.getElementById('loading-text');
+		if (el) el.innerHTML = html;
+	}
+	function showError(msg) {
+		if (failed) return;
+		failed = true;
+		setText('Ops, o carregamento falhou.<br>' + msg + '<br>Confere a internet e tenta de novo.');
+		const btn = document.getElementById('loading-retry');
+		if (btn) btn.style.display = 'block';
+	}
+	window.__lutaShowError = showError;
+	window.__lutaSetText = setText;
+
+	function updateProgress() {
+		const pct = Math.min(99, Math.floor(downloaded / TOTAL * 100));
+		const bar = document.getElementById('loading-bar');
+		if (bar) bar.style.width = pct + '%';
+		if (!failed) {
+			setText('Carregando o jogo… ' + pct + '%<br>Na primeira abertura demora um pouco no 4G.<br>Se puder, usa Wi-Fi e não fecha a aba.');
+		}
+	}
+
+	function fetchPart(part) {
+		return nativeFetch(part.url).then(function (resp) {
+			if (!resp.ok) throw new Error('HTTP ' + resp.status + ' em ' + part.url.split('/').pop());
+			if (!resp.body || !resp.body.getReader) {
+				return resp.arrayBuffer().then(function (buf) {
+					downloaded += buf.byteLength;
+					updateProgress();
+					return buf;
+				});
+			}
+			const reader = resp.body.getReader();
+			const chunks = [];
+			let received = 0;
+			function pump() {
+				return reader.read().then(function (res) {
+					if (res.done) {
+						const out = new Uint8Array(received);
+						let off = 0;
+						chunks.forEach(function (c) { out.set(c, off); off += c.byteLength; });
+						return out.buffer;
+					}
+					chunks.push(res.value);
+					received += res.value.byteLength;
+					downloaded += res.value.byteLength;
+					updateProgress();
+					return pump();
+				});
+			}
+			return pump();
+		}).catch(function (err) {
+			showError(String(err && err.message ? err.message : err));
+			throw err;
+		});
+	}
+
+	// Pre-download de tudo em paralelo, ja na abertura da pagina.
+	const partPromises = PARTS.map(fetchPart);
+	partPromises.forEach(function (pr) { pr.catch(function () {}); });
+
 	function merged(buffers, type) {
 		const total = buffers.reduce(function (a, b) { return a + b.byteLength; }, 0);
 		const out = new Uint8Array(total);
@@ -124,18 +286,19 @@ body {
 		buffers.forEach(function (b) { out.set(new Uint8Array(b), off); off += b.byteLength; });
 		return new Response(out, { headers: { 'Content-Type': type, 'Content-Length': String(total) } });
 	}
+
 	window.fetch = function (url, options) {
 		const u = String(url);
 		if (u.endsWith('index.wasm') || u.indexOf('index.wasm?') !== -1) {
-			return Promise.all([nativeFetch(WASM_BASE + 'index.wasm.part00'), nativeFetch(WASM_BASE + 'index.wasm.part01')])
-				.then(function (rs) { return Promise.all(rs.map(function (r) { return r.arrayBuffer(); })); })
+			return Promise.all([partPromises[0], partPromises[1]])
 				.then(function (bs) { return merged(bs, 'application/wasm'); });
 		}
 		if (u.endsWith('index.pck') || u.indexOf('index.pck?') !== -1) {
-			return Promise.all([nativeFetch('index.pck.b64.part00'), nativeFetch('index.pck.b64.part01')])
-				.then(function (rs) { return Promise.all(rs.map(function (r) { return r.text(); })); })
-				.then(function (ts) {
-					const bin = atob(ts.join(''));
+			return Promise.all([partPromises[2], partPromises[3]])
+				.then(function (bs) {
+					const dec = new TextDecoder();
+					const text = dec.decode(bs[0]) + dec.decode(bs[1]);
+					const bin = atob(text);
 					const bytes = new Uint8Array(bin.length);
 					for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
 					return new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(bytes.length) } });
@@ -145,7 +308,7 @@ body {
 	};
 })();
 </script>
-		<script src="index.js"></script>
+		<script src="index.js?v=3"></script>
 		<script>
 const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5514832,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
@@ -235,6 +398,13 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
+		setTimeout(function () {
+			if (initializing && window.__lutaSetText) {
+				window.__lutaSetText('Ainda carregando… a conexão parece lenta.<br>Não fecha a aba; se passar de 3 minutos, toca em tentar de novo.');
+				const btn = document.getElementById('loading-retry');
+				if (btn) btn.style.display = 'block';
+			}
+		}, 90000);
 		engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
@@ -247,7 +417,14 @@ const engine = new Engine(GODOT_CONFIG);
 			},
 		}).then(() => {
 			setStatusMode('hidden');
-		}, displayFailureNotice);
+			const loading = document.getElementById('loading');
+			if (loading) loading.remove();
+		}, function (err) {
+			displayFailureNotice(err);
+			if (window.__lutaShowError) {
+				window.__lutaShowError(err instanceof Error ? err.message : String(err));
+			}
+		});
 	}
 }());
 		</script>
