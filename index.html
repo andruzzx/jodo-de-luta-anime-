@@ -30,15 +30,15 @@ body{color:#fff;background:#000;overflow:hidden;touch-action:none;font-family:Ar
 <script>
 (function(){
 'use strict';
-// v5: pulo + especial. Motor Godot 4.7.2 (index.js + wasm reutilizados do repo
+// v6: sons de golpe e musica (fontes externas CC0). Motor Godot 4.7.2 (index.js + wasm reutilizados do repo
 // eclipse-rise-of-the-fallen, mesmo dono) com pck exportado pelo MESMO
 // Godot 4.7.2. A v2/v3 usavam pck exportado pelo Godot 4.3: o motor
 // 4.7.2 recusava o GDScript binario e congelava no canvas roxo.
 // Download sequencial e leve em memoria: uma parte por vez, copiada
 // para o buffer final pre-alocado e liberada em seguida.
 var WASM_BASE='https://andruzzx.github.io/eclipse-rise-of-the-fallen/';
-var WASM_SIZE=39514754, PCK_SIZE=5540880;
-var TOTAL=39514754+3700000+3687840;
+var WASM_SIZE=39514754, PCK_SIZE=5996660;
+var TOTAL=39514754+3700000+4295548;
 var done=0, failed=false;
 var nativeFetch=window.fetch.bind(window);
 var wasmBuf=null, pckBuf=null;
@@ -78,10 +78,10 @@ function downloadAll(){
   }).then(function(b){
     wasmBuf.set(new Uint8Array(b),off);off+=b.byteLength;b=null;
     if(off!==WASM_SIZE)throw new Error('motor incompleto');
-    return fetchBuf('index.pck.b64.v5.part00','Baixando o jogo (3/4)…');
+    return fetchBuf('index.pck.b64.v6.part00','Baixando o jogo (3/4)…');
   }).then(function(b){
     decodeInto(b,0);b=null;
-    return fetchBuf('index.pck.b64.v5.part01','Baixando o jogo (4/4)…');
+    return fetchBuf('index.pck.b64.v6.part01','Baixando o jogo (4/4)…');
   }).then(function(b){
     // parte 00 tem 3.700.000 chars base64 = 2.775.000 bytes
     decodeInto(b,2775000);b=null;

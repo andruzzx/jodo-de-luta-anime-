@@ -11,3 +11,5 @@ Atualização (playtest): golpes acertam sem demora (soco dela 0,10s, chute dela
 Correção v4: o pck foi reexportado com o Godot 4.7.2, a mesma versão do motor publicado (index.js/index.wasm). A versão anterior misturava pck do Godot 4.3 com motor 4.7.2 e congelava na tela roxa. Não reexportar com outra versão sem trocar o motor junto.
 
 Atualização v5: pulo (com golpe aéreo), barra de especial que enche ao acertar/levar dano e golpe especial dos dois (ela 3x6=18, ele 3x7=21 com aviso visual antes). Pck exportado com Godot 4.7.2, mesma versão do motor publicado.
+
+Atualização v6: sons de golpe e música de fontes externas gratuitas com licença clara. Efeitos dos packs de áudio da Kenney (Impact Sounds, RPG Audio, Digital Audio, Sci-Fi Sounds, Interface Sounds), licença CC0. Música de fundo "Heavy battle music" de Davieplier via OpenGameArt.org, licença CC0 (crédito registrado a pedido do autor). Botão SOM: ON/OFF na HUD; a música começa após a primeira interação. Pck exportado com Godot 4.7.2, mesma versão do motor publicado.
